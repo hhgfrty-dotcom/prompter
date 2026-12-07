@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>플로팅 시험</title>
+<style>body{background:#000;color:#fff;font:17px -apple-system,sans-serif;padding:20px;margin:0}
+button{font-size:20px;padding:14px 20px;border-radius:12px;border:0;background:#ffd84d;color:#000;font-weight:700;margin:6px 0;width:100%}
+video{width:100%;border-radius:12px;background:#111;margin-top:12px}#log{color:#aaa;font-size:14px;white-space:pre-wrap}</style></head>
+<body>
+<h2>플로팅 시험</h2>
+<p>1) 플로팅 시작 → 2) 홈으로 나가서 카메라 열기 → 작은 창에 글자가 계속 흐르는지 봐 주세요.</p>
+<button id="go">플로팅 시작</button>
+<video id="v" muted playsinline autoplay></video>
+<div id="log"></div>
+<canvas id="c" width="720" height="405" hidden></canvas>
+<script>
+// 실험용: 캔버스에 흐르는 글자 → 영상 스트림 → 화면 속 화면(PiP)
+const c=document.getElementById('c'),x=c.getContext('2d'),v=document.getElementById('v'),log=m=>document.getElementById('log').textContent+=m+'\n';
+const lines=Array.from({length:60},(_,i)=>i%2?'아나약사입니다 '+i:'안녕하세요 여러분');
+let y=0,t0=performance.now();
+function draw(t){const dt=Math.min(t-t0,100);t0=t;y+=60*dt/1000;
+ x.fillStyle='#000';x.fillRect(0,0,720,405);x.fillStyle='#fff';x.font='bold 56px -apple-system,sans-serif';
+ lines.forEach((l,i)=>{const yy=80+i*72-y;if(yy>-60&&yy<470)x.fillText(l,30,yy)});
+ x.fillStyle='rgba(255,216,77,.25)';x.fillRect(0,110,720,70);requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+v.srcObject=c.captureStream(30);v.play().catch(e=>log('재생 실패: '+e.message));
+document.getElementById('go').onclick=async()=>{try{
+ if(v.requestPictureInPicture){await v.requestPictureInPicture();log('PiP 시작(표준)')}
+ else if(v.webkitSetPresentationMode){v.webkitSetPresentationMode('picture-in-picture');log('PiP 시작(웹킷)')}
+ else log('이 브라우저는 플로팅을 지원하지 않아요')}catch(e){log('실패: '+e.name+' '+e.message)}};
+log('지원: 표준='+!!document.pictureInPictureEnabled+' 웹킷='+!!v.webkitSupportsPresentationMode);
+</script></body></html>
