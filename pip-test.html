@@ -1,31 +1,42 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>플로팅 시험</title>
+<title>플로팅 시험 2</title>
 <style>body{background:#000;color:#fff;font:17px -apple-system,sans-serif;padding:20px;margin:0}
 button{font-size:20px;padding:14px 20px;border-radius:12px;border:0;background:#ffd84d;color:#000;font-weight:700;margin:6px 0;width:100%}
-video{width:100%;border-radius:12px;background:#111;margin-top:12px}#log{color:#aaa;font-size:14px;white-space:pre-wrap}</style></head>
+button.g{background:#333;color:#fff;font-size:16px}
+video{width:100%;border-radius:12px;background:#111;margin-top:12px}#log{color:#9f9;font-size:13px;white-space:pre-wrap;margin-top:10px}</style></head>
 <body>
-<h2>플로팅 시험</h2>
-<p>1) 플로팅 시작 → 2) 홈으로 나가서 카메라 열기 → 작은 창에 글자가 계속 흐르는지 봐 주세요.</p>
+<h2>플로팅 시험 2</h2>
+<p>플로팅 시작 → 카메라 열기 → 다시 이 화면으로 돌아와서 아래 초록 글씨를 캡처해 주세요.</p>
 <button id="go">플로팅 시작</button>
-<video id="v" muted playsinline autoplay></video>
+<button id="clr" class="g">기록 지우기</button>
+<video id="v" muted playsinline></video>
 <div id="log"></div>
 <canvas id="c" width="720" height="405" hidden></canvas>
 <script>
-// 실험용: 캔버스에 흐르는 글자 → 영상 스트림 → 화면 속 화면(PiP)
-const c=document.getElementById('c'),x=c.getContext('2d'),v=document.getElementById('v'),log=m=>document.getElementById('log').textContent+=m+'\n';
-const lines=Array.from({length:60},(_,i)=>i%2?'아나약사입니다 '+i:'안녕하세요 여러분');
-let y=0,t0=performance.now();
-function draw(t){const dt=Math.min(t-t0,100);t0=t;y+=60*dt/1000;
+// 진단용: 무엇이 언제 멈추는지 기록을 남긴다 (localStorage에 보관)
+const c=document.getElementById('c'),x=c.getContext('2d'),v=document.getElementById('v'),L=document.getElementById('log');
+const t=()=>new Date().toTimeString().slice(0,8);
+const log=m=>{const s=(localStorage.pipLog||'')+t()+' '+m+'\n';localStorage.pipLog=s;L.textContent=s};
+L.textContent=localStorage.pipLog||'';
+try{if(navigator.audioSession){navigator.audioSession.type='ambient';log('오디오세션 ambient')}else log('오디오세션 API 없음')}catch(e){log('오디오세션 실패 '+e.message)}
+const lines=Array.from({length:200},(_,i)=>i%2?'아나약사입니다 '+i:'안녕하세요 여러분');
+let y=0,last=performance.now(),frames=0;
+function draw(){const now=performance.now(),dt=Math.min(now-last,200);last=now;y+=60*dt/1000;frames++;
  x.fillStyle='#000';x.fillRect(0,0,720,405);x.fillStyle='#fff';x.font='bold 56px -apple-system,sans-serif';
  lines.forEach((l,i)=>{const yy=80+i*72-y;if(yy>-60&&yy<470)x.fillText(l,30,yy)});
- x.fillStyle='rgba(255,216,77,.25)';x.fillRect(0,110,720,70);requestAnimationFrame(draw)}
-requestAnimationFrame(draw);
-v.srcObject=c.captureStream(30);v.play().catch(e=>log('재생 실패: '+e.message));
-document.getElementById('go').onclick=async()=>{try{
- if(v.requestPictureInPicture){await v.requestPictureInPicture();log('PiP 시작(표준)')}
- else if(v.webkitSetPresentationMode){v.webkitSetPresentationMode('picture-in-picture');log('PiP 시작(웹킷)')}
- else log('이 브라우저는 플로팅을 지원하지 않아요')}catch(e){log('실패: '+e.name+' '+e.message)}};
-log('지원: 표준='+!!document.pictureInPictureEnabled+' 웹킷='+!!v.webkitSupportsPresentationMode);
+ x.fillStyle='rgba(255,216,77,.25)';x.fillRect(0,110,720,70)}
+setInterval(draw,33); // rAF는 화면이 숨겨지면 멈추므로 타이머로 그림
+setInterval(()=>{if(document.hidden)log('숨김 상태 그리기 '+frames+'프레임, 영상 '+(v.paused?'멈춤':'재생'))},3000);
+v.srcObject=c.captureStream(30);
+['play','pause','playing','waiting','stalled','suspend','enterpictureinpicture','leavepictureinpicture'].forEach(e=>v.addEventListener(e,()=>log('영상: '+e)));
+v.addEventListener('pause',()=>{if(document.pictureInPictureElement)v.play().then(()=>log('다시 재생 성공')).catch(e=>log('다시 재생 실패 '+e.name))});
+document.addEventListener('visibilitychange',()=>log('화면 '+(document.hidden?'숨김':'보임')));
+document.getElementById('clr').onclick=()=>{localStorage.pipLog='';L.textContent=''};
+document.getElementById('go').onclick=async()=>{try{await v.play();log('재생 시작 OK')}catch(e){log('재생 실패 '+e.name+' '+e.message)}
+ try{if(v.requestPictureInPicture){await v.requestPictureInPicture();log('플로팅 OK(표준)')}
+ else if(v.webkitSetPresentationMode){v.webkitSetPresentationMode('picture-in-picture');log('플로팅 OK(웹킷)')}
+ else log('플로팅 지원 안 함')}catch(e){log('플로팅 실패 '+e.name+' '+e.message)}};
+log('열림 · '+navigator.userAgent.match(/OS [\d_]+/)?.[0]);
 </script></body></html>
